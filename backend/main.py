@@ -3,21 +3,25 @@ from typing import List
 from services.ai_service import clean_diagram  # Absolute import
 from fastapi.staticfiles import StaticFiles
 from routes.ai_routes import router as ai_router
+from routes.auth_routes import router as auth_router  # Add this import
 from database import engine, Base, get_db
-from services.auth_service import get_current_user
+from services.auth_service import get_current_user, get_current_user_manual
 from models.models import User, Diagram
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
+import logging
 
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
-app.include_router(ai_router)
-app.mount("/", StaticFiles(directory="static", html=True), name="static")
+logger = logging.getLogger(__name__)
 
-# Keep track of all connected clients
+app.include_router(ai_router)
+app.include_router(auth_router)  # Add this line to include auth endpoints
+app.mount("/static", StaticFiles(directory="static", html=True), name="static")
+
 class ConnectionManager:
     def __init__(self):
         self.active_connections: List[WebSocket] = []
@@ -45,10 +49,26 @@ async def get_root():
     return {"message": "WebSocket Server is Running 🚀"}
 
 @app.websocket("/ws")
-async def websocket_endpoint(websocket: WebSocket, current_user: User = Depends(get_current_user)):
-    if not current_user:
+async def websocket_endpoint(websocket: WebSocket):
+    # Manual token extraction from headers
+    token = websocket.headers.get("authorization")
+    if not token or not token.startswith("Bearer "):
         await websocket.close(code=1008, reason="Authentication required")
         return
+
+    token = token[7:]  # Remove "Bearer " prefix
+    db = next(get_db())  # Get DB session
+    try:
+        current_user = get_current_user_manual(token, db)  # Call manual version
+        if not current_user:
+            await websocket.close(code=1008, reason="Invalid token")
+            return
+    except Exception as e:
+        logger.error(f"Auth error: {e}")
+        await websocket.close(code=1008, reason="Authentication failed")
+        db.close()
+        return
+
     await manager.connect(websocket)
     try:
         while True:
@@ -56,6 +76,13 @@ async def websocket_endpoint(websocket: WebSocket, current_user: User = Depends(
             await manager.broadcast(data)
     except WebSocketDisconnect:
         manager.disconnect(websocket)
+    except Exception as e:
+        logger.error(f"WebSocket error: {e}")
+        if websocket in manager.active_connections:
+            manager.disconnect(websocket)
+        await websocket.close(code=1011, reason=str(e))
+    finally:
+        db.close()
 
 @app.post("/analyze-diagram")
 async def analyze_diagram(
@@ -86,11 +113,15 @@ async def analyze_diagram(
 # Example protected endpoint to save a diagram manually
 @app.post("/save-diagram")
 async def save_diagram(
-    diagram: DiagramCreate,
+    diagram: DiagramCreate,  # JSON body (name, diagram_data)
     db: Session = Depends(get_db),
-    current_user: User = Depends(get_current_user)
+    current_user: User = Depends(get_current_user)  # Auth token for user_id
 ):
-    db_diagram = Diagram(user_id=current_user.id, name=diagram.name, diagram_data=diagram.diagram_data)
+    db_diagram = Diagram(
+        user_id=current_user.id,
+        name=diagram.name,
+        diagram_data=diagram.diagram_data
+    )
     db.add(db_diagram)
     db.commit()
     db.refresh(db_diagram)

@@ -1,7 +1,8 @@
+# models/models.py
 from sqlalchemy import Column, Integer, String, ForeignKey, DateTime
 from sqlalchemy.sql import func
-from sqlalchemy.orm import relationship  # Import relationship here
-from database import Base  # Import your declarative base
+from sqlalchemy.orm import relationship
+from database import Base
 
 class User(Base):
     __tablename__ = "users"
@@ -9,10 +10,10 @@ class User(Base):
     id = Column(Integer, primary_key=True, index=True)
     username = Column(String, unique=True, index=True)
     email = Column(String, unique=True, index=True)
-    hashed_password = Column(String)
+    password_hash = Column(String)  # Changed to match auth service
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-    diagrams = relationship("Diagram", back_populates="owner")  # Relationship to diagrams
+    diagrams = relationship("Diagram", back_populates="owner")
 
 class Diagram(Base):
     __tablename__ = "diagrams"
@@ -23,4 +24,4 @@ class Diagram(Base):
     diagram_data = Column(String)
     created_at = Column(DateTime(timezone=True), server_default=func.now())
 
-    owner = relationship("User", back_populates="diagrams")  # Back-populates the relationship
+    owner = relationship("User", back_populates="diagrams")
