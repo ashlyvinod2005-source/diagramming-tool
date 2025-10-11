@@ -1,5 +1,3 @@
-<<<<<<< HEAD
-
 from fastapi import FastAPI, File, UploadFile, WebSocket, WebSocketDisconnect, Depends
 from typing import List
 from services.ai_service import clean_diagram  # Absolute import
@@ -12,7 +10,6 @@ from models.models import User, Diagram
 from sqlalchemy.orm import Session
 from pydantic import BaseModel
 import logging
-import traceback
 
 
 # Create database tables
@@ -20,20 +17,23 @@ Base.metadata.create_all(bind=engine)
 
 app = FastAPI()
 
+from fastapi.middleware.cors import CORSMiddleware
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
 logger = logging.getLogger(__name__)
 
 app.include_router(ai_router)
 app.include_router(auth_router)  # Add this line to include auth endpoints
 app.mount("/static", StaticFiles(directory="static", html=True), name="static")
 
-=======
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
-from typing import List
-
-app = FastAPI()
-
 # Keep track of all connected clients
->>>>>>> 52346da9ae10040b112478c007192f175d88cd21
 class ConnectionManager:
     def __init__(self):
         self.active_connections: List[WebSocket] = []
@@ -51,21 +51,17 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
-<<<<<<< HEAD
 # Schema for diagram data
 class DiagramCreate(BaseModel):
     name: str
     diagram_data: str
 
-=======
->>>>>>> 52346da9ae10040b112478c007192f175d88cd21
 @app.get("/")
 async def get_root():
     return {"message": "WebSocket Server is Running 🚀"}
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
-<<<<<<< HEAD
     # Manual token extraction from headers
     token = websocket.headers.get("authorization")
     if not token or not token.startswith("Bearer "):
@@ -85,13 +81,11 @@ async def websocket_endpoint(websocket: WebSocket):
         db.close()
         return
 
-=======
->>>>>>> 52346da9ae10040b112478c007192f175d88cd21
     await manager.connect(websocket)
     try:
         while True:
             data = await websocket.receive_text()
-<<<<<<< HEAD
+            
             await manager.broadcast(data)
     except WebSocketDisconnect:
         manager.disconnect(websocket)
@@ -159,22 +153,6 @@ async def save_diagram(
     db.refresh(db_diagram)
     return {"message": "Diagram saved", "diagram_id": db_diagram.id}
 
-# ---------------- WEEK 4 FEATURE ----------------
-@app.get("/share-diagram/{diagram_id}")
-async def share_diagram(diagram_id: int, db: Session = Depends(get_db)):
-    """
-    Week 4 Feature: Allows users to get a public link and view a saved diagram by ID.
-    """
-    diagram = db.query(Diagram).filter(Diagram.id == diagram_id).first()
-    if not diagram:
-        return {"error": "Diagram not found"}
-
-    return {
-        "message": "Diagram shared successfully!",
-        "share_url": f"http://127.0.0.1:8000/diagram/{diagram_id}",
-        "name": diagram.name,
-        "data": diagram.diagram_data
-    }
 # ---------------- NEW WEEK 4 CODE ----------------
 @app.get("/share-diagram/{diagram_id}")
 async def share_diagram(diagram_id: int, db: Session = Depends(get_db)):
@@ -191,9 +169,3 @@ async def share_diagram(diagram_id: int, db: Session = Depends(get_db)):
         "name": diagram.name,
         "data": diagram.diagram_data
     }
-=======
-            # Broadcast received message to all clients
-            await manager.broadcast(data)
-    except WebSocketDisconnect:
-        manager.disconnect(websocket)
->>>>>>> 52346da9ae10040b112478c007192f175d88cd21
