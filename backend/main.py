@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 
 from fastapi import FastAPI, File, UploadFile, WebSocket, WebSocketDisconnect, Depends
 from typing import List
@@ -25,6 +26,14 @@ app.include_router(ai_router)
 app.include_router(auth_router)  # Add this line to include auth endpoints
 app.mount("/static", StaticFiles(directory="static", html=True), name="static")
 
+=======
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from typing import List
+
+app = FastAPI()
+
+# Keep track of all connected clients
+>>>>>>> 52346da9ae10040b112478c007192f175d88cd21
 class ConnectionManager:
     def __init__(self):
         self.active_connections: List[WebSocket] = []
@@ -42,17 +51,21 @@ class ConnectionManager:
 
 manager = ConnectionManager()
 
+<<<<<<< HEAD
 # Schema for diagram data
 class DiagramCreate(BaseModel):
     name: str
     diagram_data: str
 
+=======
+>>>>>>> 52346da9ae10040b112478c007192f175d88cd21
 @app.get("/")
 async def get_root():
     return {"message": "WebSocket Server is Running 🚀"}
 
 @app.websocket("/ws")
 async def websocket_endpoint(websocket: WebSocket):
+<<<<<<< HEAD
     # Manual token extraction from headers
     token = websocket.headers.get("authorization")
     if not token or not token.startswith("Bearer "):
@@ -72,10 +85,13 @@ async def websocket_endpoint(websocket: WebSocket):
         db.close()
         return
 
+=======
+>>>>>>> 52346da9ae10040b112478c007192f175d88cd21
     await manager.connect(websocket)
     try:
         while True:
             data = await websocket.receive_text()
+<<<<<<< HEAD
             await manager.broadcast(data)
     except WebSocketDisconnect:
         manager.disconnect(websocket)
@@ -175,3 +191,9 @@ async def share_diagram(diagram_id: int, db: Session = Depends(get_db)):
         "name": diagram.name,
         "data": diagram.diagram_data
     }
+=======
+            # Broadcast received message to all clients
+            await manager.broadcast(data)
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+>>>>>>> 52346da9ae10040b112478c007192f175d88cd21
