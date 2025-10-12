@@ -1,4 +1,7 @@
-from fastapi import FastAPI, File, UploadFile, WebSocket, WebSocketDisconnect, Depends
+from fastapi import (
+    FastAPI, File, UploadFile, WebSocket, WebSocketDisconnect, 
+    Depends, HTTPException, status
+)
 from typing import List
 from services.ai_service import clean_diagram  # Absolute import
 from fastapi.staticfiles import StaticFiles
@@ -188,15 +191,50 @@ async def save_diagram(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user)  # Auth token for user_id
 ):
-    db_diagram = Diagram(
-        user_id=current_user.id,
-        name=diagram.name,
-        diagram_data=diagram.diagram_data
-    )
-    db.add(db_diagram)
-    db.commit()
-    db.refresh(db_diagram)
-    return {"message": "Diagram saved", "diagram_id": db_diagram.id}
+    try:
+        # Validate input
+        if not diagram.name or not diagram.diagram_data:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Name and diagram data are required"
+            )
+
+        logger.info(f"Saving diagram for user {current_user.username}")
+
+        # Create diagram entry
+        db_diagram = Diagram(
+            user_id=current_user.id,
+            name=diagram.name,
+            diagram_data=diagram.diagram_data
+        )
+
+        try:
+            db.add(db_diagram)
+            db.commit()
+            db.refresh(db_diagram)
+            logger.info(f"Diagram saved successfully with id {db_diagram.id}")
+            return {
+                "message": "Diagram saved",
+                "diagram_id": db_diagram.id,
+                "name": db_diagram.name
+            }
+
+        except Exception as db_error:
+            db.rollback()
+            logger.error(f"Database error: {str(db_error)}")
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Failed to save diagram to database"
+            )
+
+    except HTTPException:
+        raise  # Re-raise HTTP exceptions
+    except Exception as e:
+        logger.error(f"Unexpected error in save_diagram: {str(e)}")
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="An unexpected error occurred"
+        )
 
 # ---------------- NEW WEEK 4 CODE ----------------
 @app.get("/share-diagram/{diagram_id}")
